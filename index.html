@@ -2062,6 +2062,7 @@ async function saveTodayMessage() {
     }
     input.value = "";
 DraftGuard.clean("home");
+    void PushSetup.notifyRecordSaved("daily-message", today);
     await loadTodayMessages();
     alert("오늘의 한마디를 남겼어요 ♡");
 }
@@ -4727,9 +4728,9 @@ function renderSettings() {
   document.getElementById("logoutStatus").textContent = "";
 }
 const PushSetup = {
-  async notifyRecordSaved() {
+  async notifyRecordSaved(action = "send", date) {
     try {
-      await supabaseClient.functions.invoke("calendar-record-push", { body: { action: "send" } });
+      await supabaseClient.functions.invoke("calendar-record-push", { body: { action, date } });
     } catch { /* A notification failure does not undo a saved record. */ }
   },
   async configuration() {
