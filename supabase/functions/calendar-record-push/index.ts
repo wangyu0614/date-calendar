@@ -41,8 +41,8 @@ Deno.serve(async request => {
     const member = await admin.from("couple_members").select("user_id").eq("user_id", user.id).maybeSingle();
     if (member.error) throw member.error;
     if (!member.data) return reply({}, 403);
-    const { action } = await request.json().catch(() => ({})) ?? {};
-    if (action !== "config" && action !== "send") return reply({}, 400);
+    const { action, date } = await request.json().catch(() => ({})) ?? {};
+    if (action !== "config" && action !== "send" && action !== "daily-message") return reply({}, 400);
     const config = await admin.from("record_push_config").select("seed").single();
     if (config.error) throw config.error;
     const key = createECDH("prime256v1");
@@ -56,10 +56,21 @@ Deno.serve(async request => {
     if (devices.error) throw devices.error;
     const targets = devices.data.filter(device => trustedEndpoint(device.endpoint));
     if (!targets.length) return reply({ sent: 0 });
+    let message = { title: "Our Memories", body: "상대방이 캘린더 기록을 저장했어요." };
+    if (action === "daily-message") {
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      if (date !== today) return reply({}, 400);
+      const saved = await admin.from("daily_messages").select("message")
+        .eq("user_id", user.id).eq("message_date", today).maybeSingle();
+      if (saved.error) throw saved.error;
+      const body = saved.data?.message;
+      if (typeof body !== "string" || !body.trim() || new TextEncoder().encode(body).length > 3000) return reply({}, 422);
+      message = { title: "오늘의 한마디", body };
+    }
     const claim = await admin.rpc("claim_record_push", { sender: user.id });
     if (claim.error) throw claim.error;
     if (!claim.data) return reply({ sent: 0 });
-    const payload = JSON.stringify({ title: "Our Memories", body: "상대방이 캘린더 기록을 저장했어요." });
+    const payload = JSON.stringify(message);
     const results = await Promise.all(targets.map(async device => {
       try {
         await webpush.sendNotification({
