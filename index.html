@@ -990,6 +990,14 @@ body.photo-viewer-open{overflow:hidden}
 .home-checkin-form label,.home-checkin label{font-size:14px}
 .home-checkin-form button{min-height:44px;margin-top:0}
 .home-checkin-form select{min-height:44px}
+.home-checkin,.home-checkin-form{grid-template-columns:minmax(0,1fr);min-width:0}
+.home-checkin .message-card{min-width:0}
+#checkinHistory{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+#checkinHistory::-webkit-date-and-time-value{text-align:left}
+@media(max-width:699px){
+  .home-page .home-grid{grid-template-columns:minmax(0,1fr)}
+  #checkinHistory{font-size:16px}
+}
 #todayMessages,#activeCallRequests,#callRequestStatus{overflow-wrap:anywhere}
 #activeCallRequests p{margin:8px 0}
 </style>
