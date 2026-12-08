@@ -985,6 +985,14 @@ body.photo-viewer-open{overflow:hidden}
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="Our Memories"/>
 <link rel="manifest" href="./manifest.webmanifest"/><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2"/>
+<style>
+.home-checkin,.home-checkin-form{display:grid;gap:10px}
+.home-checkin-form label,.home-checkin label{font-size:14px}
+.home-checkin-form button{min-height:44px;margin-top:0}
+.home-checkin-form select{min-height:44px}
+#todayMessages,#activeCallRequests,#callRequestStatus{overflow-wrap:anywhere}
+#activeCallRequests p{margin:8px 0}
+</style>
 </head>
 <body>
 <main class="login-screen" id="loginBox"><form class="login-form" id="loginForm"><h1 class="brand">Jinny <span>♥</span> Wangyu</h1><label class="sr-only" for="loginEmail">이메일 주소</label><input autocomplete="username" id="loginEmail" placeholder="이메일 주소" required="" type="email" autocapitalize="none" spellcheck="false"/><label class="sr-only" for="loginPassword">Password</label><input autocomplete="current-password" id="loginPassword" placeholder="Password" required="" type="password"/><button class="primary" id="loginButton" type="submit">Login</button><div class="login-divider" aria-hidden="true">또는</div><button id="googleLoginButton" type="button"><img alt="" width="18" height="18" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"/><span>Google로 로그인</span></button><p aria-live="polite" id="loginMessage" role="status"></p></form>
@@ -1062,7 +1070,15 @@ body.photo-viewer-open{overflow:hidden}
 <section id="homeHero" class="home-hero" hidden><img id="homeHeroImage" alt="직접 선택한 우리 대표 사진"/></section>
 <button id="chooseHomePhoto" class="choose-photo" onclick="showSection('settings')">＋ 대표 사진 선택</button>
 <button class="home-search-link" onclick="showSection('search')">⌕ 전체 기록 검색</button><div class="home-summary"><section class="together card"><p>우리가 함께한 지</p><h2 id="dDayCount"></h2><p class="anniversary">2026.02.19 —</p><p id="nextMilestone" class="next-milestone"></p></section><section class="home-clock card" aria-label="Current time in Seoul"><time id="homeDate"></time><time id="homeTime"></time></section></div>
-<div class="home-grid"><section class="message-card card"><h2>오늘의 한마디 <span aria-hidden="true">♡</span></h2><div aria-live="polite" id="todayMessages"></div><form class="message-compose" id="messageForm"><label class="sr-only" for="todayMessageInput">Today's message</label><input id="todayMessageInput" maxlength="100" placeholder="오늘의 한마디"/><button aria-label="Save message" class="icon-button" type="submit">↗</button></form></section><section class="recent-section"><h2>최근 추억</h2><button class="recent-memory card" disabled id="recentMemory"><span class="empty-state">아직 저장된 추억이 없어요.</span></button></section></div>
+<div class="home-grid"><div class="home-checkin"><section class="message-card card"><h2>오늘 어땠어? <span aria-hidden="true">♡</span></h2>
+<label for="checkinHistory">기록 날짜</label> <input type="date" id="checkinHistory"/>
+<div aria-live="polite" id="todayMessages"></div>
+<form id="messageForm" class="home-checkin-form">
+<label for="todayMood">오늘 기분</label><select id="todayMood"><option value="">선택 안 함</option><option value="😊">😊 좋았어</option><option value="😌">😌 평온해</option><option value="😴">😴 피곤해</option><option value="😢">😢 속상해</option><option value="🥰">🥰 설렜어</option></select>
+<label for="todayMessageInput">오늘 한 줄</label><input id="todayMessageInput" maxlength="100" placeholder="오늘 있었던 일"/>
+<button class="primary" type="submit">오늘 기록 저장</button></form></section>
+<section class="message-card card"><h2>통화할래?</h2><div id="activeCallRequests" aria-live="polite"></div>
+<form class="home-checkin-form" id="callRequestForm"><label for="callRequestNote">덧붙일 말 (선택)</label><input id="callRequestNote" maxlength="100" placeholder="지금 10분 정도 가능해"/><button class="primary" type="submit">통화 요청 보내기</button></form><p id="callRequestStatus" role="status"></p></section></div><section class="recent-section"><h2>최근 추억</h2><button class="recent-memory card" disabled id="recentMemory"><span class="empty-state">아직 저장된 추억이 없어요.</span></button></section></div>
 <details id="recentActivity" class="recent-activity"><summary>Recent Activity</summary><div id="activityList" aria-live="polite"></div></details></main>
 <!-- 캘린더 -->
 <div class="page calendar" id="calendarSection">
@@ -1993,14 +2009,20 @@ function updateDDay() {
 
 // Clock and D-Day initialize together after all helpers are available.
 
+function localCheckinDate() {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+
 async function saveTodayMessage() {
     const input =
         document.getElementById("todayMessageInput");
 
-    const message = input.value.trim();
+    const mood = document.getElementById("todayMood");
+    const message = [mood.value, input.value.trim()].filter(Boolean).join(" ");
 
     if (!message) {
-        alert("한마디를 입력해주세요 ♡");
+        alert("기분을 고르거나 오늘 한 줄을 적어 주세요.");
         return;
     }
 
@@ -2013,8 +2035,7 @@ async function saveTodayMessage() {
         return;
     }
 
-    const today =
-        seoulISODate();
+    const today = localCheckinDate();
 
     const { data: existing, error: selectError } =
         await supabaseClient
@@ -2061,14 +2082,21 @@ async function saveTodayMessage() {
         return;
     }
     input.value = "";
-DraftGuard.clean("home");
+    mood.value = "";
+    document.getElementById("checkinHistory").value = today;
+    DraftGuard.clean("home");
     void PushSetup.notifyRecordSaved("daily-message", today);
     await loadTodayMessages();
-    alert("오늘의 한마디를 남겼어요 ♡");
+    alert("오늘 기록을 저장했어요 ♡");
 }
+let checkinReadVersion = 0;
 async function loadTodayMessages() {
-    const today =
-        seoulISODate();
+    const request = ++checkinReadVersion;
+    const session = PrivateSession.version;
+    const dateInput = document.getElementById("checkinHistory");
+    const today = dateInput.value || localCheckinDate();
+    dateInput.value = today;
+    document.getElementById("todayMessages").replaceChildren();
 
     const { data, error } =
         await supabaseClient
@@ -2077,17 +2105,16 @@ async function loadTodayMessages() {
             .eq("message_date", today)
             .order("created_at", { ascending: true });
 
+    if (!authenticated || request !== checkinReadVersion || session !== PrivateSession.version) return;
+    const box = document.getElementById("todayMessages");
     if (error) {
-        reportOperationError();
+        box.textContent = "오늘 기록을 불러오지 못했어요.";
         return;
     }
 
-    const box =
-        document.getElementById("todayMessages");
-
     if (!data || data.length === 0) {
         box.innerHTML =
-            "아직 오늘의 한마디가 없어요 ♡";
+            "이 날짜에 남긴 기록이 없어요 ♡";
         return;
     }
 
@@ -4232,6 +4259,7 @@ async function refreshHome() {
   if (typeof HomeCover !== "undefined") HomeCover.load();
   const version = ++homeLoadVersion;
   loadTodayMessages();
+  loadActiveCalls();
   if(document.getElementById("recentActivity").open) loadRecentActivity();
   const card = document.getElementById("recentMemory");
   card.disabled = true;
@@ -4358,6 +4386,68 @@ document
     img.alt = "선택한 포토부스 사진";
     preview.append(img);
   });
+let callRefreshTimer;
+let callReadVersion = 0;
+
+async function loadActiveCalls() {
+  const request = ++callReadVersion;
+  const session = PrivateSession.version;
+  clearTimeout(callRefreshTimer);
+  const { data, error } = await supabaseClient.from("couple_call_requests")
+    .select("user_id,note,expires_at").order("expires_at", { ascending: false });
+  if (!authenticated || session !== PrivateSession.version || request !== callReadVersion) return;
+  const list = document.getElementById("activeCallRequests");
+  list.replaceChildren();
+  if (error) {
+    list.textContent = "통화 요청을 불러오지 못했어요.";
+    return;
+  }
+  let nextExpiry = Infinity;
+  for (const item of data ?? []) {
+    const remaining = Date.parse(item.expires_at) - Date.now();
+    if (remaining <= 0) continue;
+    const line = document.createElement("p");
+    line.textContent = getWriterName(item) + " · 지금 통화할래?" + (item.note ? " " + item.note : "");
+    list.append(line);
+    nextExpiry = Math.min(nextExpiry, remaining);
+  }
+  if (Number.isFinite(nextExpiry)) callRefreshTimer = setTimeout(loadActiveCalls, nextExpiry + 250);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && authenticated && currentPage === "home") {
+    loadTodayMessages();
+    loadActiveCalls();
+  }
+});
+document.getElementById("checkinHistory").addEventListener("change", loadTodayMessages);
+document.getElementById("callRequestForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button");
+  if (!authenticated || button.disabled) return;
+  const session = PrivateSession.version;
+  const input = document.getElementById("callRequestNote");
+  const status = document.getElementById("callRequestStatus");
+  button.disabled = true;
+  status.textContent = "요청을 보내는 중…";
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("calendar-record-push", {
+      body: { action: "call-request", note: input.value.trim() },
+    });
+    if (!authenticated || session !== PrivateSession.version) return;
+    if (error || !data?.saved) throw error ?? new Error("Request not saved");
+    input.value = "";
+    status.textContent = data.sent > 0 ? "상대방에게 통화 알림을 보냈어요." : "요청을 남겼어요. 상대방 기기에 알림을 보내지 못했어요.";
+    await loadActiveCalls();
+  } catch (error) {
+    if (authenticated && session === PrivateSession.version) {
+      status.textContent = error?.context?.status === 429 ? "잠시 기다렸다 다시 보내 주세요." : "통화 요청을 보내지 못했어요. 다시 시도해 주세요.";
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById("messageForm").addEventListener("submit", (e) => {
   e.preventDefault();
   saveTodayMessage();
@@ -5280,7 +5370,7 @@ document.getElementById('searchMore').addEventListener('click',()=>GlobalSearch.
 /* Draft snapshots stay in memory; no passwords, records or photo data are persisted. */
 const DraftGuard={
  baselines:new Map(),bypass:0,
- fields:{home:['todayMessageInput'],calendar:['memoryText','placeSearch','photoInput'],restaurantMap:['restaurantDate','restaurantPageSearch','restaurantPageRating','restaurantReview'],datePlan:['planDate','planTitle','planPlace','planBudget','planMemo','planCompleted'],watched:['watchDate','contentType','contentTitle','contentRating','contentReview'],photobooth:['photoboothDate','photoboothTitle','photoboothPhoto','photoboothMemo'],bucket:['bucketInput'],settingsCover:['homeCoverFile'],settingsPassword:['currentPassword','newPassword','confirmPassword']},
+ fields:{home:['todayMessageInput','todayMood'],calendar:['memoryText','placeSearch','photoInput'],restaurantMap:['restaurantDate','restaurantPageSearch','restaurantPageRating','restaurantReview'],datePlan:['planDate','planTitle','planPlace','planBudget','planMemo','planCompleted'],watched:['watchDate','contentType','contentTitle','contentRating','contentReview'],photobooth:['photoboothDate','photoboothTitle','photoboothPhoto','photoboothMemo'],bucket:['bucketInput'],settingsCover:['homeCoverFile'],settingsPassword:['currentPassword','newPassword','confirmPassword']},
  snapshot(scope){
   const values=(this.fields[scope]||[]).map(id=>{const el=document.getElementById(id);if(!el)return null;if(el.type==='file')return [...el.files].map(file=>[file.name,file.size,file.lastModified]);if(el.type==='password')return el.value.length>0;if(el.type==='checkbox')return el.checked;return el.value;});
   if(scope==='calendar')values.push(heartActive,selectedPlaceName,selectedPlaceAddress,selectedLatitude,selectedLongitude,newMemoryPhotoData.length);
@@ -5298,6 +5388,11 @@ const DraftGuard={
  reset(){for(const scope of Object.keys(this.fields))this.clean(scope);},
  resetSession(){
   for(const ids of Object.values(this.fields))for(const id of ids){const el=document.getElementById(id);if(!el)continue;if(el.type==='checkbox')el.checked=false;else el.value='';}
+  clearTimeout(callRefreshTimer);
+  document.getElementById("callRequestNote").value = "";
+  document.getElementById("checkinHistory").value = "";
+  document.getElementById("activeCallRequests").replaceChildren();
+  document.getElementById("callRequestStatus").textContent = "";
   memoryLoadVersion++;memoryPreviewVersion++;pendingMemoryPhotoReads=0;memoryPhotoReadFailed=false;calendarLoadVersion++;selectedDate='';memoryPhotosLoaded=false;heartActive=false;selectedPhotos=[];savedMemoryPhotoPaths=[];savedMemoryPreviewUrls=[];newMemoryPhotoData=[];
   selectedPlaceName='';selectedPlaceAddress='';selectedLatitude=null;selectedLongitude=null;
   restaurantPageName='';restaurantPageAddress='';restaurantPageLatitude=null;restaurantPageLongitude=null;
