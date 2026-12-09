@@ -992,11 +992,28 @@ body.photo-viewer-open{overflow:hidden}
 .home-checkin-form select{min-height:44px}
 .home-checkin,.home-checkin-form{grid-template-columns:minmax(0,1fr);min-width:0}
 .home-checkin .message-card{min-width:0}
-#checkinHistory{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%}
-#checkinHistory::-webkit-date-and-time-value{text-align:left}
+.home-page .home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.home-page .checkin-card{display:grid;gap:14px;background:#fff}
+.home-page .checkin-card h2{margin:0;font-size:18px}
+.checkin-history{min-width:0;padding:12px;border-radius:14px;background:#fff7f8}
+.checkin-date{
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:4px 12px;min-height:44px;min-width:0;overflow:hidden;
+  padding:8px 10px;border:1px solid #ead9db;border-radius:10px;background:#fff;
+}
+.checkin-date:focus-within{outline:2px solid #a74365;outline-offset:2px}
+#checkinDateText{font-variant-numeric:tabular-nums;color:#5d424e}
+#checkinHistory{
+  position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;
+  max-width:100%;min-width:0;margin:0;opacity:0;font-size:16px;cursor:pointer;
+}
+#checkinHistory::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.checkin-card .home-checkin-form input,.checkin-card .home-checkin-form select{
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;font-size:16px;
+}
+#callRequestForm button{width:100%}
 @media(max-width:699px){
   .home-page .home-grid{grid-template-columns:minmax(0,1fr)}
-  #checkinHistory{font-size:16px}
 }
 #todayMessages,#activeCallRequests,#callRequestStatus{overflow-wrap:anywhere}
 #activeCallRequests p{margin:8px 0}
@@ -1078,15 +1095,20 @@ body.photo-viewer-open{overflow:hidden}
 <section id="homeHero" class="home-hero" hidden><img id="homeHeroImage" alt="직접 선택한 우리 대표 사진"/></section>
 <button id="chooseHomePhoto" class="choose-photo" onclick="showSection('settings')">＋ 대표 사진 선택</button>
 <button class="home-search-link" onclick="showSection('search')">⌕ 전체 기록 검색</button><div class="home-summary"><section class="together card"><p>우리가 함께한 지</p><h2 id="dDayCount"></h2><p class="anniversary">2026.02.19 —</p><p id="nextMilestone" class="next-milestone"></p></section><section class="home-clock card" aria-label="Current time in Seoul"><time id="homeDate"></time><time id="homeTime"></time></section></div>
-<div class="home-grid"><div class="home-checkin"><section class="message-card card"><h2>오늘 어땠어? <span aria-hidden="true">♡</span></h2>
-<label for="checkinHistory">기록 날짜</label> <input type="date" id="checkinHistory"/>
+<div class="home-grid"><div class="home-checkin"><section class="message-card card checkin-card"><h2>오늘 어땠어? <span aria-hidden="true">♡</span></h2>
+<div class="checkin-history">
+<label class="checkin-date" for="checkinHistory">
+  <span>기록 날짜</span><span id="checkinDateText" aria-hidden="true"></span>
+  <input type="date" id="checkinHistory"/>
+</label>
 <div aria-live="polite" id="todayMessages"></div>
+</div>
 <form id="messageForm" class="home-checkin-form">
 <label for="todayMood">오늘 기분</label><select id="todayMood"><option value="">선택 안 함</option><option value="😊">😊 좋았어</option><option value="😌">😌 평온해</option><option value="😴">😴 피곤해</option><option value="😢">😢 속상해</option><option value="🥰">🥰 설렜어</option></select>
 <label for="todayMessageInput">오늘 한 줄</label><input id="todayMessageInput" maxlength="100" placeholder="오늘 있었던 일"/>
 <button class="primary" type="submit">오늘 기록 저장</button></form></section>
 <section class="message-card card"><h2>통화할래?</h2><div id="activeCallRequests" aria-live="polite"></div>
-<form class="home-checkin-form" id="callRequestForm"><label for="callRequestNote">덧붙일 말 (선택)</label><input id="callRequestNote" maxlength="100" placeholder="지금 10분 정도 가능해"/><button class="primary" type="submit">통화 요청 보내기</button></form><p id="callRequestStatus" role="status"></p></section></div><section class="recent-section"><h2>최근 추억</h2><button class="recent-memory card" disabled id="recentMemory"><span class="empty-state">아직 저장된 추억이 없어요.</span></button></section></div>
+<form class="home-checkin-form" id="callRequestForm"><button class="primary" type="submit">📞 통화할래?</button></form><p id="callRequestStatus" role="status"></p></section></div><section class="recent-section"><h2>최근 추억</h2><button class="recent-memory card" disabled id="recentMemory"><span class="empty-state">아직 저장된 추억이 없어요.</span></button></section></div>
 <details id="recentActivity" class="recent-activity"><summary>Recent Activity</summary><div id="activityList" aria-live="polite"></div></details></main>
 <!-- 캘린더 -->
 <div class="page calendar" id="calendarSection">
@@ -2104,6 +2126,7 @@ async function loadTodayMessages() {
     const dateInput = document.getElementById("checkinHistory");
     const today = dateInput.value || localCheckinDate();
     dateInput.value = today;
+    document.getElementById("checkinDateText").textContent = today.replaceAll("-", ".");
     document.getElementById("todayMessages").replaceChildren();
 
     const { data, error } =
@@ -4434,17 +4457,15 @@ document.getElementById("callRequestForm").addEventListener("submit", async even
   const button = event.currentTarget.querySelector("button");
   if (!authenticated || button.disabled) return;
   const session = PrivateSession.version;
-  const input = document.getElementById("callRequestNote");
   const status = document.getElementById("callRequestStatus");
   button.disabled = true;
   status.textContent = "요청을 보내는 중…";
   try {
     const { data, error } = await supabaseClient.functions.invoke("calendar-record-push", {
-      body: { action: "call-request", note: input.value.trim() },
+      body: { action: "call-request" },
     });
     if (!authenticated || session !== PrivateSession.version) return;
     if (error || !data?.saved) throw error ?? new Error("Request not saved");
-    input.value = "";
     status.textContent = data.sent > 0 ? "상대방에게 통화 알림을 보냈어요." : "요청을 남겼어요. 상대방 기기에 알림을 보내지 못했어요.";
     await loadActiveCalls();
   } catch (error) {
@@ -5397,8 +5418,8 @@ const DraftGuard={
  resetSession(){
   for(const ids of Object.values(this.fields))for(const id of ids){const el=document.getElementById(id);if(!el)continue;if(el.type==='checkbox')el.checked=false;else el.value='';}
   clearTimeout(callRefreshTimer);
-  document.getElementById("callRequestNote").value = "";
   document.getElementById("checkinHistory").value = "";
+  document.getElementById("checkinDateText").textContent = "";
   document.getElementById("activeCallRequests").replaceChildren();
   document.getElementById("callRequestStatus").textContent = "";
   memoryLoadVersion++;memoryPreviewVersion++;pendingMemoryPhotoReads=0;memoryPhotoReadFailed=false;calendarLoadVersion++;selectedDate='';memoryPhotosLoaded=false;heartActive=false;selectedPhotos=[];savedMemoryPhotoPaths=[];savedMemoryPreviewUrls=[];newMemoryPhotoData=[];
